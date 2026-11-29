@@ -139,18 +139,13 @@ async def cmd_hug(message: Message):
     user_id = message.from_user.id
     user_name = message.from_user.first_name
     
-    await message.answer("Ищу самые крепкие объятия... 🫂")
-    
-    gif_file = await get_hug_gif()
-    
-    if gif_file:
-        await message.answer_animation(
-            animation=gif_file,
-            caption=f"Крепко обнимаю тебя, {user_name}! ❤️"
-        )
-    else:
-        await message.answer(f"Обнимаю тебя крепко-крепко, {user_name}! ❤️ (гифка потерялась по пути)")
+    # Отправляем красивый текст с эмодзи
+    await message.answer(
+        f"🫂 **Крепко обнимаю тебя, {user_name}!**\n\n"
+        f"Знай, что ты самый лучший человек на свете. ❤️"
+    )
         
+    # Уведомление второму человеку
     target_id = None
     if user_id == MY_ID:
         target_id = GF_ID
@@ -161,7 +156,7 @@ async def cmd_hug(message: Message):
         try:
             await bot.send_message(
                 chat_id=target_id, 
-                text=f"🔔 {user_name} соскучился(ась) и отправил(а) тебе объятия! Ответь командой /hug 🫂"
+                text=f"🔔 **{user_name}** соскучился(ась) и отправил(а) тебе объятия!\n\nОтветь командой /hug 🫂"
             )
         except Exception as e:
             print(f"Не удалось отправить уведомление: {e}")
