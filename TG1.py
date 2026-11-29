@@ -15,6 +15,85 @@ logging.basicConfig(level=logging.INFO)
 
 bot = Bot(token=TOKEN)
 dp = Dispatcher()
+import aiohttp
+from datetime import datetime
+import asyncio
+
+# --- НАСТРОЙКИ ---
+LAT, LON = 59.9343, 30.3351  # Координаты Санкт-Петербурга
+CITY_NAME = "Санкт-Петербург"
+
+ADMIN_ID = 918344088  # Твой ID для напоминаний
+
+# Список напоминаний: (время в формате "ЧЧ:ММ", текст)
+REMINDERS = [
+    ("08:00", "☀️ Доброе утро! Не забудь выпить стакан воды. Вот погода на сегодня:"),
+    ("13:00", "🍲 Обеденный перерыв! Пора подкрепиться."),
+    ("19:00", "🌆 Вечер. Самое время немного отдохнуть."),
+]
+
+sent_today = set()
+
+# --- ФУНКЦИЯ ПОГОДЫ ---
+async def get_weather_text():
+    url = (
+        f"https://api.open-meteo.com/v1/forecast?"
+        f"latitude={LAT}&longitude={LON}&"
+        f"current=temperature_2m,weather_code,wind_speed_10m&timezone=auto"
+    )
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url, timeout=10) as resp:
+                data = await resp.json()
+                temp = data['current']['temperature_2m']
+                wind = data['current']['wind_speed_10m']
+                code = data['current']['weather_code']
+                
+                weather_desc = "Ясно"
+                if code in [1, 2, 3]: weather_desc = "Облачно"
+                elif code in [45, 48]: weather_desc = "Туман"
+                elif code in [51, 53, 55, 61, 63, 65, 80, 81, 82]: weather_desc = "Дождь"
+                elif code in [71, 73, 75, 77, 85, 86]: weather_desc = "Снег"
+                elif code in [95, 96, 99]: weather_desc = "Гроза"
+                
+                return (
+                    f"📍 {CITY_NAME}\n"
+                    f"🌡️ Температура: {temp}°C\n"
+                    f"☁️ {weather_desc}\n"
+                    f"💨 Ветер: {wind} км/ч"
+                )
+    except Exception as e:
+        return f"Не удалось получить погоду 😔\nОшибка: {e}"
+
+# --- КОМАНДА /weather ---
+@dp.message(Command("weather"))
+async def cmd_weather(message: Message):
+    await message.answer("Сейчас узнаю погоду... ⏳")
+    text = await get_weather_text()
+    await message.answer(text)
+
+# --- ФОНОВАЯ ЗАДАЧА ДЛЯ НАПОМИНАНИЙ ---
+async def reminder_loop():
+    global sent_today
+    while True:
+        now = datetime.now()
+        current_time = now.strftime("%H:%M")
+        
+        if current_time == "00:00":
+            sent_today.clear()
+            
+        for time_str, text in REMINDERS:
+            if current_time == time_str and time_str not in sent_today:
+                try:
+                    await bot.send_message(chat_id=ADMIN_ID, text=text)
+                    if time_str == "08:00":
+                        weather = await get_weather_text()
+                        await bot.send_message(chat_id=ADMIN_ID, text=weather)
+                    sent_today.add(time_str)
+                except Exception as e:
+                    print(f"Ошибка отправки: {e}")
+                
+        await asyncio.sleep(30)
 
 # --- Вопросы: текст + варианты + индекс правильного ---
 QUESTIONS = [
@@ -127,8 +206,11 @@ async def handle_answer(callback: CallbackQuery):
 async def main():
     await db.init_db()  # Инициализируем базу при старте
     print("Бот запущен!")
+    
+    # Запускаем фоновую задачу для напоминаний
+    asyncio.create_task(reminder_loop())
+    
     await dp.start_polling(bot)
-
 
 if __name__ == "__main__":
     asyncio.run(main())
