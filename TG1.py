@@ -130,17 +130,39 @@ async def get_hug_gif():
 
 @dp.message(Command("hug"))
 async def cmd_hug(message: Message):
+    user_id = message.from_user.id
+    user_name = message.from_user.first_name
+    
+    # 1. Отправляем сообщение о начале поиска тому, кто нажал
     await message.answer("Ищу самые крепкие объятия... 🫂")
     
     gif_url = await get_hug_gif()
     
+    # 2. Отправляем гифку тому, кто нажал
     if gif_url:
         await message.answer_animation(
             animation=gif_url, 
-            caption=f"Крепко обнимаю тебя, {message.from_user.first_name}! ❤️"
+            caption=f"Крепко обнимаю тебя, {user_name}! ❤️"
         )
     else:
-        await message.answer(f"Обнимаю тебя крепко-крепко, {message.from_user.first_name}! ❤️ (гифка потерялась по пути)")
+        await message.answer(f"Обнимаю тебя крепко-крепко, {user_name}! ❤️")
+        
+    # 3. Отправляем уведомление второму человеку
+    # Если написал ты (MY_ID), уведомляем её (GF_ID). И наоборот.
+    target_id = None
+    if user_id == MY_ID:
+        target_id = GF_ID
+    elif user_id == GF_ID:
+        target_id = MY_ID
+        
+    if target_id:
+        try:
+            await bot.send_message(
+                chat_id=target_id, 
+                text=f"🔔 {user_name} соскучился(ась) и отправил(а) тебе объятия! Ответь командой /hug 🫂"
+            )
+        except Exception as e:
+            print(f"Не удалось отправить уведомление: {e}")
 
 # --- ФОНОВАЯ ЗАДАЧА ДЛЯ НАПОМИНАНИЙ ---
 async def reminder_loop():
