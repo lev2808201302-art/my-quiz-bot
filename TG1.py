@@ -44,9 +44,11 @@ def build_question(user_id: int) -> tuple[str, InlineKeyboardMarkup]:
 async def cmd_start(message: Message):
     await message.answer(
         f"Привет, {message.from_user.first_name}! 👋\n\n"
+        f"Твой ID для напоминаний: {message.from_user.id}\n\n"  # <-- Вот он!
         "Я бот-викторина. Команды:\n"
         "/quiz — начать викторину\n"
         "/top — таблица лидеров\n"
+        "/weather — погода в Питере\n"
         "/stop — остановить"
     )
 
