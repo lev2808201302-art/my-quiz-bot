@@ -20,8 +20,12 @@ from datetime import datetime
 import asyncio
 
 # --- НАСТРОЙКИ ---
-LAT, LON = 59.9343, 30.3351  # Координаты Санкт-Петербурга
-CITY_NAME = "Санкт-Петербург"
+# Словарь городов: (Широта, Долгота)
+CITIES = {
+    "spb": {"name": "Санкт-Петербург", "lat": 59.9343, "lon": 30.3351},
+    "mtsensk": {"name": "Мценск", "lat": 53.2784, "lon": 36.5750},
+    "ufa": {"name": "Уфа", "lat": 54.7388, "lon": 55.9721},
+}
 
 ADMIN_ID = 918344088  # Твой ID для напоминаний
 
@@ -35,10 +39,10 @@ REMINDERS = [
 sent_today = set()
 
 # --- ФУНКЦИЯ ПОГОДЫ ---
-async def get_weather_text():
+async def get_weather_text(lat, lon, city_name):
     url = (
         f"https://api.open-meteo.com/v1/forecast?"
-        f"latitude={LAT}&longitude={LON}&"
+        f"latitude={lat}&longitude={lon}&"
         f"current=temperature_2m,weather_code,wind_speed_10m&timezone=auto"
     )
     try:
@@ -57,7 +61,7 @@ async def get_weather_text():
                 elif code in [95, 96, 99]: weather_desc = "Гроза"
                 
                 return (
-                    f"📍 {CITY_NAME}\n"
+                    f"📍 {city_name}\n"
                     f"🌡️ Температура: {temp}°C\n"
                     f"☁️ {weather_desc}\n"
                     f"💨 Ветер: {wind} км/ч"
@@ -68,9 +72,24 @@ async def get_weather_text():
 # --- КОМАНДА /weather ---
 @dp.message(Command("weather"))
 async def cmd_weather(message: Message):
-    await message.answer("Сейчас узнаю погоду... ⏳")
-    text = await get_weather_text()
-    await message.answer(text)
+    # Создаем кнопки для каждого города
+    buttons = [
+        [InlineKeyboardButton(text=data["name"], callback_data=f"w:{key}")]
+        for key, data in CITIES.items()
+    ]
+    keyboard = InlineKeyboardMarkup(inline_keyboard=buttons)
+    await message.answer("Выбери город для прогноза:", reply_markup=keyboard)
+
+# Обработчик нажатий на кнопки погоды
+@dp.callback_query(F.data.startswith("w:"))
+async def handle_weather_city(callback: CallbackQuery):
+    city_key = callback.data.split(":")[1]
+    city = CITIES[city_key]
+    
+    await callback.answer("Загружаю погоду...")
+    
+    text = await get_weather_text(city["lat"], city["lon"], city["name"])
+    await callback.message.edit_text(text)
 
 # --- ФОНОВАЯ ЗАДАЧА ДЛЯ НАПОМИНАНИЙ ---
 async def reminder_loop():
@@ -87,7 +106,7 @@ async def reminder_loop():
                 try:
                     await bot.send_message(chat_id=ADMIN_ID, text=text)
                     if time_str == "08:00":
-                        weather = await get_weather_text()
+                        weather = await get_weather_text(CITIES["spb"]["lat"], CITIES["spb"]["lon"], CITIES["spb"]["name"])
                         await bot.send_message(chat_id=ADMIN_ID, text=weather)
                     sent_today.add(time_str)
                 except Exception as e:
