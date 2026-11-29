@@ -147,6 +147,7 @@ def build_question(user_id: int) -> tuple[str, InlineKeyboardMarkup]:
 
 @dp.message(Command("start"))
 async def cmd_start(message: Message):
+    print(f"DEBUG: Пришел новый пользователь! ID = {message.from_user.id}, Имя = {message.from_user.first_name}") # <-- Добавь это
     await message.answer(
         f"Привет, {message.from_user.first_name}! 👋\n\n"
         f"Твой ID для напоминаний: {message.from_user.id}\n\n"  # <-- Вот он!
