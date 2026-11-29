@@ -118,13 +118,11 @@ async def handle_weather_city(callback: CallbackQuery):
     await callback.message.edit_text(text)
 
 async def get_hug_gif():
-    # Прямые ссылки на красивые гифки с объятиями
     gifs = [
-        "https://media.giphy.com/media/3o7TKoWXv3I8XK0q7C/giphy.gif",
-        "https://media.giphy.com/media/l2QDM9Jnim1YVILXa/giphy.gif",
-        "https://media.giphy.com/media/od5H3PmEG5EVq/giphy.gif",
-        "https://media.giphy.com/media/3o6Zt6MHLcO7h4sA2k/giphy.gif",
-        "https://media.giphy.com/media/26BRv0ThflsHCqDrG/giphy.gif"
+        "https://media.tenor.com/On7kvXhzml4AAAAi/kiss-hug.gif",
+        "https://media.tenor.com/9v3z-7j2g3AAAAAi/hug-love.gif",
+        "https://media.tenor.com/6dLz3g2a4wAAAAAi/hug.gif",
+        "https://media.tenor.com/1G9tX8K8z3AAAAAi/hug-hugging.gif"
     ]
     return random.choice(gifs)
 
@@ -140,8 +138,8 @@ async def cmd_hug(message: Message):
     
     # 2. Отправляем гифку тому, кто нажал
     if gif_url:
-        await message.answer_animation(
-            animation=gif_url, 
+        await message.answer_photo(
+            photo=gif_url, 
             caption=f"Крепко обнимаю тебя, {user_name}! ❤️"
         )
     else:
