@@ -117,22 +117,25 @@ async def handle_weather_city(callback: CallbackQuery):
     text = await get_weather_text(city["lat"], city["lon"], city["name"])
     await callback.message.edit_text(text)
 
-    @dp.message(Command("hug"))
-    async def cmd_hug(message: Message):
-    # Отправляем сообщение о начале поиска
-     await message.answer("Ищу самые крепкие объятия... 🫂")
-    
-    gif_url = await get_hug_gif()
-    
-    if gif_url:
-        # Отправляем гифку с подписью
-        await message.answer_animation(
-            animation=gif_url, 
-            caption=f"Крепко обнимаю тебя, {message.from_user.first_name}! ❤️"
-        )
-    else:
-        # Если гифка не нашлась (например, нет интернета), отправляем просто текст
-        await message.answer(f"Обнимаю тебя крепко-крепко, {message.from_user.first_name}! ❤️ (гифка потерялась по пути)")
+async def get_hug_gif():
+    url = "https://g.tenor.com/v1/search?q=anime+hug&key=LIVDSRZULELA&limit=10"
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url, timeout=10) as resp:
+                data = await resp.json()
+                results = data.get('results', [])
+                if results:
+                    gif_url = random.choice(results)['media'][0]['gif']['url']
+                    return gif_url
+                return None
+    except Exception as e:
+        print(f"Ошибка получения гифки: {e}")
+        return None
+
+# А ЗДЕСЬ УЖЕ ИДЕТ КОМАНДА:
+@dp.message(Command("hug"))
+async def cmd_hug(message: Message):
+    await message.answer("Ищу самые крепкие объятия... 🫂")
 
 # --- ФОНОВАЯ ЗАДАЧА ДЛЯ НАПОМИНАНИЙ ---
 async def reminder_loop():
