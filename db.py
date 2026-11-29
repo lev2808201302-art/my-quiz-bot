@@ -1,6 +1,12 @@
+import os
 import aiosqlite
 
-DB_NAME = "/app/data/quiz.db"
+# Если мы на Railway (там есть переменная RAILWAY_ENVIRONMENT), 
+# используем постоянный диск. Иначе — создаем файл рядом с кодом.
+if os.getenv("RAILWAY_ENVIRONMENT"):
+    DB_NAME = "/app/data/quiz.db"
+else:
+    DB_NAME = "quiz.db"
 
 async def init_db():
     """Создает таблицу, если её нет"""
