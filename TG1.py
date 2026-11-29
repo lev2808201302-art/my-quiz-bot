@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import db
 
 from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher, F
@@ -25,8 +26,6 @@ QUESTIONS = [
 
 # Состояние игроков: user_id -> {"step": int, "score": int}
 games: dict[int, dict] = {}
-# Рекорды: user_id -> {"name": str, "best": int}
-records: dict[int, dict] = {}
 
 
 def build_question(user_id: int) -> tuple[str, InlineKeyboardMarkup]:
@@ -70,13 +69,14 @@ async def cmd_stop(message: Message):
 
 @dp.message(Command("top"))
 async def cmd_top(message: Message):
-    if not records:
+    top = await db.get_top()
+    if not top:
         await message.answer("Пока никто не играл. Будь первым — /quiz!")
         return
-    top = sorted(records.items(), key=lambda x: x[1]["best"], reverse=True)[:10]
+    
     lines = ["🏆 Таблица лидеров:\n"]
-    for i, (uid, data) in enumerate(top, 1):
-        lines.append(f"{i}. {data['name']} — {data['best']}")
+    for i, (name, score) in enumerate(top, 1):
+        lines.append(f"{i}. {name} — {score}")
     await message.answer("\n".join(lines))
 
 
@@ -101,17 +101,16 @@ async def handle_answer(callback: CallbackQuery):
     game["step"] += 1
 
     if game["step"] >= len(QUESTIONS):
-        # Викторина окончена
         score = game["score"]
         name = callback.from_user.first_name
-        prev = records.get(uid, {}).get("best", 0)
-        if score > prev:
-            records[uid] = {"name": name, "best": score}
+        
+        # Сохраняем в базу данных
+        await db.update_score(uid, name, score)
+        
         del games[uid]
         await callback.message.edit_text(
             f"{feedback}\n\n🏁 Викторина окончена!\n"
-            f"Твой результат: {score} из {len(QUESTIONS)}\n"
-            f"Лучший результат: {records[uid]['best']}\n\n"
+            f"Твой результат: {score} из {len(QUESTIONS)}\n\n"
             f"Ещё раз — /quiz, лидеры — /top"
         )
     else:
@@ -124,6 +123,7 @@ async def handle_answer(callback: CallbackQuery):
 
 
 async def main():
+    await db.init_db()  # Инициализируем базу при старте
     print("Бот запущен!")
     await dp.start_polling(bot)
 
