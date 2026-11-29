@@ -117,39 +117,35 @@ async def handle_weather_city(callback: CallbackQuery):
     
     text = await get_weather_text(city["lat"], city["lon"], city["name"])
     await callback.message.edit_text(text)
-
+  
+    # Скачиваем гифку
+    async def get_hug_gif():
+    # Возвращаем локальный файл (не нужно скачивать из интернета)
+        return "hug.gif"
+    
 async def get_hug_gif():
-    # Берем одну рабочую ссылку
-    url = "https://media.giphy.com/media/l2QDM9Jnim1YVILXa/giphy.gif"
-    try:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(url) as resp:
-                if resp.status == 200:
-                    file_data = await resp.read()
-                    # Возвращаем файл в память
-                    return io.BytesIO(file_data)
-    except Exception as e:
-        print(f"Ошибка скачивания: {e}")
-    return None
+    # Возвращаем локальный файл (не нужно скачивать из интернета)
+    return "hug.gif"
 
 @dp.message(Command("hug"))
 async def cmd_hug(message: Message):
     user_id = message.from_user.id
     user_name = message.from_user.first_name
     
+    # Отправляем сообщение о начале поиска
     await message.answer("Ищу самые крепкие объятия... 🫂")
     
-    # Скачиваем гифку
     gif_file = await get_hug_gif()
     
     if gif_file:
-        # Отправляем скачанный файл
-        await message.answer_animation(
-            animation=gif_file,
-            caption=f"Крепко обнимаю тебя, {user_name}! ❤️"
-        )
+        # Отправляем гифку как файл
+        with open(gif_file, "rb") as f:
+            await message.answer_animation(
+                animation=f,
+                caption=f"Крепко обнимаю тебя, {user_name}! ❤️"
+            )
     else:
-        await message.answer(f"Обнимаю тебя крепко-крепко, {user_name}! ❤️ (гифка потерялась по пути)")
+        await message.answer(f"Обнимаю тебя крепко-крепко, {user_name}! ❤️")
         
     # Уведомление второму человеку
     target_id = None
