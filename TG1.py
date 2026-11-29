@@ -2,6 +2,7 @@ import asyncio
 import logging
 import os
 import db
+import random
 
 from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher, F
@@ -42,6 +43,23 @@ REMINDERS = [
     # Вечер
     ("20:00", "🌙 Уже 23:00. Пора отдыхать!", "all"),                 # Вечернее для обоих
     ("20:01", "💊 Не забудь выпить вечерние таблетки после ужина!", "gf"),    # Таблетки только ей
+]
+# Комплименты для девушки (выбираются случайно)
+COMPLIMENTS = [
+    "Ты самая красивая на свете! ✨",
+    "Твоя улыбка делает этот мир лучше. 😊",
+    "Ты умница и у тебя всё получится! 💪",
+    "С тобой каждый день как праздник. 🎉",
+    "Ты — мое самое любимое чудо. ❤️",
+]
+
+# Забавные факты (выбираются случайно)
+FACTS = [
+    "🐙 У осьминога три сердца. Представь, как ему тяжело!",
+    "🍯 Мёд никогда не портится. Археологи находили съедобный мёд в гробницах фараонов.",
+    "🌍 Земля — единственная планета в Солнечной системе, названная не в честь бога.",
+    "🍌 Бананы — это ягоды, а малина — нет. Ботаника полна сюрпризов!",
+    "🦩 Розовый цвет фламинго зависит от того, сколько креветок они съели.",
 ]
 
 sent_today = set()
@@ -120,12 +138,22 @@ async def reminder_loop():
                 
                 for chat_id in recipients:
                     try:
+                        # Отправляем основное сообщение
                         await bot.send_message(chat_id=chat_id, text=text)
                         
-                        # Погоду прикрепляем только к утреннему сообщению (06:00) для всех получателей
+                        # Утреннее сообщение (06:00): погода + факт (только для девушки)
                         if time_str == "06:00":
                             weather = await get_weather_text(CITIES["spb"]["lat"], CITIES["spb"]["lon"], CITIES["spb"]["name"])
                             await bot.send_message(chat_id=chat_id, text=weather)
+                            
+                            if chat_id == GF_ID:
+                                fact = random.choice(FACTS)
+                                await bot.send_message(chat_id=chat_id, text=f"🎲 А знаешь ли ты?\n\n{fact}")
+                                
+                        # Вечернее сообщение (20:00): комплимент (только для девушки)
+                        if time_str == "20:00" and chat_id == GF_ID:
+                            compliment = random.choice(COMPLIMENTS)
+                            await bot.send_message(chat_id=chat_id, text=f"💌 {compliment}")
                             
                     except Exception as e:
                         print(f"Ошибка отправки для {chat_id}: {e}")
