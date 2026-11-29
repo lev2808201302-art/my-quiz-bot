@@ -30,11 +30,14 @@ CITIES = {
 ADMIN_ID = 918344088  # Твой ID для напоминаний
 
 # Список напоминаний: (время по UTC, текст)
-# 06:00 UTC = 09:00 по Москве
-# 20:00 UTC = 23:00 по Москве
 REMINDERS = [
-    ("06:00", "☀️ Доброе утро! Время вставать и делать великие дела."),
-    ("20:00", "🌙 Уже 23:00. Пора отдыхать, завтра будет новый день!"),
+    # Утро (9:00 по МСК = 06:00 UTC)
+    ("06:00", "☀️ Доброе утро! Вот погода на сегодня:"),
+    ("06:01", "💊 И не забудь выпить утренние таблетки после завтрака!"), 
+    
+    # Вечер (23:00 по МСК = 20:00 UTC)
+    ("20:00", "🌙 Уже 23:00. Пора отдыхать!"),
+    ("20:01", "💊 Не забудь выпить вечерние таблетки после ужина!"),
 ]
 
 sent_today = set()
@@ -105,8 +108,13 @@ async def reminder_loop():
         for time_str, text in REMINDERS:
             if current_time == time_str and time_str not in sent_today:
                 try:
-                    # Отправляем просто текст
                     await bot.send_message(chat_id=ADMIN_ID, text=text)
+                    
+                    # Если это утреннее сообщение с погодой, прикрепляем прогноз
+                    if time_str == "06:00":
+                        weather = await get_weather_text(CITIES["spb"]["lat"], CITIES["spb"]["lon"], CITIES["spb"]["name"])
+                        await bot.send_message(chat_id=ADMIN_ID, text=weather)
+                        
                     sent_today.add(time_str)
                 except Exception as e:
                     print(f"Ошибка отправки: {e}")
