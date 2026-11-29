@@ -3,6 +3,7 @@ import logging
 import os
 import db
 import random
+import io
 
 from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher, F
@@ -118,35 +119,39 @@ async def handle_weather_city(callback: CallbackQuery):
     await callback.message.edit_text(text)
 
 async def get_hug_gif():
-    gifs = [
-        "https://media.tenor.com/On7kvXhzml4AAAAi/kiss-hug.gif",
-        "https://media.tenor.com/9v3z-7j2g3AAAAAi/hug-love.gif",
-        "https://media.tenor.com/6dLz3g2a4wAAAAAi/hug.gif",
-        "https://media.tenor.com/1G9tX8K8z3AAAAAi/hug-hugging.gif"
-    ]
-    return random.choice(gifs)
+    # Берем одну рабочую ссылку
+    url = "https://media.giphy.com/media/l2QDM9Jnim1YVILXa/giphy.gif"
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url) as resp:
+                if resp.status == 200:
+                    file_data = await resp.read()
+                    # Возвращаем файл в память
+                    return io.BytesIO(file_data)
+    except Exception as e:
+        print(f"Ошибка скачивания: {e}")
+    return None
 
 @dp.message(Command("hug"))
 async def cmd_hug(message: Message):
     user_id = message.from_user.id
     user_name = message.from_user.first_name
     
-    # 1. Отправляем сообщение о начале поиска тому, кто нажал
     await message.answer("Ищу самые крепкие объятия... 🫂")
     
-    gif_url = await get_hug_gif()
+    # Скачиваем гифку
+    gif_file = await get_hug_gif()
     
-    # 2. Отправляем гифку тому, кто нажал
-    if gif_url:
-        await message.answer_photo(
-            photo=gif_url, 
+    if gif_file:
+        # Отправляем скачанный файл
+        await message.answer_animation(
+            animation=gif_file,
             caption=f"Крепко обнимаю тебя, {user_name}! ❤️"
         )
     else:
-        await message.answer(f"Обнимаю тебя крепко-крепко, {user_name}! ❤️")
+        await message.answer(f"Обнимаю тебя крепко-крепко, {user_name}! ❤️ (гифка потерялась по пути)")
         
-    # 3. Отправляем уведомление второму человеку
-    # Если написал ты (MY_ID), уведомляем её (GF_ID). И наоборот.
+    # Уведомление второму человеку
     target_id = None
     if user_id == MY_ID:
         target_id = GF_ID
@@ -164,10 +169,6 @@ async def cmd_hug(message: Message):
 
 # --- ФОНОВАЯ ЗАДАЧА ДЛЯ НАПОМИНАНИЙ ---
 async def reminder_loop():
-    # ...
-
-# --- ФОНОВАЯ ЗАДАЧА ДЛЯ НАПОМИНАНИЙ ---
- async def reminder_loop():
     global sent_today
     while True:
         now = datetime.now()
