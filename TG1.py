@@ -1,14 +1,17 @@
 import asyncio
 import logging
 import os
-import db
 import random
 import io
+from datetime import datetime
 
+import aiohttp
 from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
+
+import db
 
 load_dotenv()
 TOKEN = os.getenv("BOT_TOKEN")
@@ -17,35 +20,24 @@ logging.basicConfig(level=logging.INFO)
 
 bot = Bot(token=TOKEN)
 dp = Dispatcher()
-import aiohttp
-from datetime import datetime
-import asyncio
 
 # --- НАСТРОЙКИ ---
-# Словарь городов: (Широта, Долгота)
 CITIES = {
     "spb": {"name": "Санкт-Петербург", "lat": 59.9343, "lon": 30.3351},
     "mtsensk": {"name": "Мценск", "lat": 53.2784, "lon": 36.5750},
     "ufa": {"name": "Уфа", "lat": 54.7388, "lon": 55.9721},
 }
 
-# Твой ID (только погода)
 MY_ID = 918344088 
+GF_ID = 735456079 
 
-# ID девушки (погода + таблетки)
-GF_ID = 735456079  # <-- Замени на её настоящий ID
-
-# Список напоминаний: (время по UTC, текст)
 REMINDERS = [
-    # Утро
-    ("06:00", "☀️ Доброе утро! Вот погода на сегодня:", "all"),       # Погода для обоих
-    ("06:01", "💊 Не забудь выпить утренние таблетки после завтрака!", "gf"),  # Таблетки только ей
-    
-    # Вечер
-    ("20:00", "🌙 Уже 23:00. Пора отдыхать!", "all"),                 # Вечернее для обоих
-    ("20:01", "💊 Не забудь выпить вечерние таблетки после ужина!", "gf"),    # Таблетки только ей
+    ("06:00", "☀️ Доброе утро! Вот погода на сегодня:", "all"),
+    ("06:01", "💊 Не забудь выпить утренние таблетки после завтрака!", "gf"),
+    ("20:00", "🌙 Уже 23:00. Пора отдыхать!", "all"),
+    ("20:01", "💊 Не забудь выпить вечерние таблетки после ужина!", "gf"),
 ]
-# Комплименты для девушки (выбираются случайно)
+
 COMPLIMENTS = [
     "Ты самая красивая на свете! ✨",
     "Твоя улыбка делает этот мир лучше. 😊",
@@ -54,7 +46,6 @@ COMPLIMENTS = [
     "Ты — мое самое любимое чудо. ❤️",
 ]
 
-# Забавные факты (выбираются случайно)
 FACTS = [
     "🐙 У осьминога три сердца. Представь, как ему тяжело!",
     "🍯 Мёд никогда не портится. Археологи находили съедобный мёд в гробницах фараонов.",
@@ -96,10 +87,38 @@ async def get_weather_text(lat, lon, city_name):
     except Exception as e:
         return f"Не удалось получить погоду 😔\nОшибка: {e}"
 
-# --- КОМАНДА /weather ---
+# --- ФУНКЦИЯ ГИФКИ (ИЗ ИНТЕРНЕТА) ---
+async def get_hug_gif():
+    # Ссылка на прямую гифку с CDN
+    url = "https://media.tenor.com/On7kvXhzml4AAAAi/kiss-hug.gif" 
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url, timeout=10) as resp:
+                if resp.status == 200:
+                    file_data = await resp.read()
+                    # Сохраняем в память, чтобы отправить в телеграм
+                    return io.BytesIO(file_data)
+    except Exception as e:
+        print(f"Ошибка скачивания гифки: {e}")
+    return None
+
+# --- КОМАНДЫ ---
+@dp.message(Command("start"))
+async def cmd_start(message: Message):
+    print(f"DEBUG: Пришел новый пользователь! ID = {message.from_user.id}, Имя = {message.from_user.first_name}")
+    await message.answer(
+        f"Привет, {message.from_user.first_name}! 👋\n\n"
+        f"Твой ID для напоминаний: {message.from_user.id}\n\n"
+        "Я бот-викторина. Команды:\n"
+        "/quiz — начать викторину\n"
+        "/top — таблица лидеров\n"
+        "/weather — погода\n"
+        "/hug — получить виртуальные объятия 🫂\n"
+        "/stop — остановить"
+    )
+
 @dp.message(Command("weather"))
 async def cmd_weather(message: Message):
-    # Создаем кнопки для каждого города
     buttons = [
         [InlineKeyboardButton(text=data["name"], callback_data=f"w:{key}")]
         for key, data in CITIES.items()
@@ -107,47 +126,31 @@ async def cmd_weather(message: Message):
     keyboard = InlineKeyboardMarkup(inline_keyboard=buttons)
     await message.answer("Выбери город для прогноза:", reply_markup=keyboard)
 
-# Обработчик нажатий на кнопки погоды
 @dp.callback_query(F.data.startswith("w:"))
 async def handle_weather_city(callback: CallbackQuery):
     city_key = callback.data.split(":")[1]
     city = CITIES[city_key]
-    
     await callback.answer("Загружаю погоду...")
-    
     text = await get_weather_text(city["lat"], city["lon"], city["name"])
     await callback.message.edit_text(text)
-  
-    # Скачиваем гифку
-    async def get_hug_gif():
-    # Возвращаем локальный файл (не нужно скачивать из интернета)
-        return "hug.gif"
-    
-async def get_hug_gif():
-    # Возвращаем локальный файл (не нужно скачивать из интернета)
-    return "hug.gif"
 
 @dp.message(Command("hug"))
 async def cmd_hug(message: Message):
     user_id = message.from_user.id
     user_name = message.from_user.first_name
     
-    # Отправляем сообщение о начале поиска
     await message.answer("Ищу самые крепкие объятия... 🫂")
     
     gif_file = await get_hug_gif()
     
     if gif_file:
-        # Отправляем гифку как файл
-        with open(gif_file, "rb") as f:
-            await message.answer_animation(
-                animation=f,
-                caption=f"Крепко обнимаю тебя, {user_name}! ❤️"
-            )
+        await message.answer_animation(
+            animation=gif_file,
+            caption=f"Крепко обнимаю тебя, {user_name}! ❤️"
+        )
     else:
-        await message.answer(f"Обнимаю тебя крепко-крепко, {user_name}! ❤️")
+        await message.answer(f"Обнимаю тебя крепко-крепко, {user_name}! ❤️ (гифка потерялась по пути)")
         
-    # Уведомление второму человеку
     target_id = None
     if user_id == MY_ID:
         target_id = GF_ID
@@ -163,52 +166,7 @@ async def cmd_hug(message: Message):
         except Exception as e:
             print(f"Не удалось отправить уведомление: {e}")
 
-# --- ФОНОВАЯ ЗАДАЧА ДЛЯ НАПОМИНАНИЙ ---
-async def reminder_loop():
-    global sent_today
-    while True:
-        now = datetime.now()
-        current_time = now.strftime("%H:%M")
-        
-        if current_time == "00:00":
-            sent_today.clear()
-            
-        for time_str, text, target in REMINDERS:
-            if current_time == time_str and time_str not in sent_today:
-                # Формируем список тех, кому нужно отправить
-                recipients = []
-                if target in ("all", "me"):
-                    recipients.append(MY_ID)
-                if target in ("all", "gf"):
-                    recipients.append(GF_ID)
-                
-                for chat_id in recipients:
-                    try:
-                        # Отправляем основное сообщение
-                        await bot.send_message(chat_id=chat_id, text=text)
-                        
-                        # Утреннее сообщение (06:00): погода + факт (только для девушки)
-                        if time_str == "06:00":
-                            weather = await get_weather_text(CITIES["spb"]["lat"], CITIES["spb"]["lon"], CITIES["spb"]["name"])
-                            await bot.send_message(chat_id=chat_id, text=weather)
-                            
-                            if chat_id == GF_ID:
-                                fact = random.choice(FACTS)
-                                await bot.send_message(chat_id=chat_id, text=f"🎲 А знаешь ли ты?\n\n{fact}")
-                                
-                        # Вечернее сообщение (20:00): комплимент (только для девушки)
-                        if time_str == "20:00" and chat_id == GF_ID:
-                            compliment = random.choice(COMPLIMENTS)
-                            await bot.send_message(chat_id=chat_id, text=f"💌 {compliment}")
-                            
-                    except Exception as e:
-                        print(f"Ошибка отправки для {chat_id}: {e}")
-                
-                sent_today.add(time_str)
-                
-        await asyncio.sleep(30)
-
-# --- Вопросы: текст + варианты + индекс правильного ---
+# --- ВИКТОРИНА ---
 QUESTIONS = [
     {"q": "Сколько будет 2 + 2?", "options": ["3", "4", "5"], "correct": 1},
     {"q": "Что больше любишь?", "options": ["киндер буэно", "пиво", "я"], "correct": 2},
@@ -216,9 +174,7 @@ QUESTIONS = [
     {"q": "С какими вкусами?", "options": ["лимон-мандарин-ягодки", "лимон-лайм-клок волос", "гранат-коровка-мята"], "correct": 0},
 ]
 
-# Состояние игроков: user_id -> {"step": int, "score": int}
 games: dict[int, dict] = {}
-
 
 def build_question(user_id: int) -> tuple[str, InlineKeyboardMarkup]:
     game = games[user_id]
@@ -231,29 +187,12 @@ def build_question(user_id: int) -> tuple[str, InlineKeyboardMarkup]:
     text = f"Вопрос {game['step'] + 1}/{len(QUESTIONS)}\n\n{q['q']}"
     return text, keyboard
 
-
-@dp.message(Command("start"))
-async def cmd_start(message: Message):
-    print(f"DEBUG: Пришел новый пользователь! ID = {message.from_user.id}, Имя = {message.from_user.first_name}") # <-- Добавь это
-    await message.answer(
-        f"Привет, {message.from_user.first_name}! 👋\n\n"
-        f"Твой ID для напоминаний: {message.from_user.id}\n\n"  # <-- Вот он!
-        "Я бот-викторина. Команды:\n"
-        "/quiz — начать викторину\n"
-        "/top — таблица лидеров\n"
-        "/weather — погода\n"
-        "/hug — получить виртуальные объятия 🫂\n"
-        "/stop — остановить"
-    )
-
-
 @dp.message(Command("quiz"))
 async def cmd_quiz(message: Message):
     uid = message.from_user.id
     games[uid] = {"step": 0, "score": 0}
     text, keyboard = build_question(uid)
     await message.answer(text, reply_markup=keyboard)
-
 
 @dp.message(Command("stop"))
 async def cmd_stop(message: Message):
@@ -262,19 +201,16 @@ async def cmd_stop(message: Message):
         del games[uid]
     await message.answer("Викторина остановлена. Напиши /quiz чтобы начать заново.")
 
-
 @dp.message(Command("top"))
 async def cmd_top(message: Message):
     top = await db.get_top()
     if not top:
         await message.answer("Пока никто не играл. Будь первым — /quiz!")
         return
-    
     lines = ["🏆 Таблица лидеров:\n"]
     for i, (name, score) in enumerate(top, 1):
         lines.append(f"{i}. {name} — {score}")
     await message.answer("\n".join(lines))
-
 
 @dp.callback_query(F.data.startswith("ans:"))
 async def handle_answer(callback: CallbackQuery):
@@ -299,10 +235,7 @@ async def handle_answer(callback: CallbackQuery):
     if game["step"] >= len(QUESTIONS):
         score = game["score"]
         name = callback.from_user.first_name
-        
-        # Сохраняем в базу данных
         await db.update_score(uid, name, score)
-        
         del games[uid]
         await callback.message.edit_text(
             f"{feedback}\n\n🏁 Викторина окончена!\n"
@@ -314,17 +247,48 @@ async def handle_answer(callback: CallbackQuery):
         await callback.message.edit_text(
             f"{feedback}\n\n{text}", reply_markup=keyboard
         )
-
     await callback.answer()
 
+# --- ФОНОВАЯ ЗАДАЧА ---
+async def reminder_loop():
+    global sent_today
+    while True:
+        now = datetime.now()
+        current_time = now.strftime("%H:%M")
+        
+        if current_time == "00:00":
+            sent_today.clear()
+            
+        for time_str, text, target in REMINDERS:
+            if current_time == time_str and time_str not in sent_today:
+                recipients = []
+                if target in ("all", "me"):
+                    recipients.append(MY_ID)
+                if target in ("all", "gf"):
+                    recipients.append(GF_ID)
+                
+                for chat_id in recipients:
+                    try:
+                        await bot.send_message(chat_id=chat_id, text=text)
+                        if time_str == "06:00":
+                            weather = await get_weather_text(CITIES["spb"]["lat"], CITIES["spb"]["lon"], CITIES["spb"]["name"])
+                            await bot.send_message(chat_id=chat_id, text=weather)
+                            if chat_id == GF_ID:
+                                fact = random.choice(FACTS)
+                                await bot.send_message(chat_id=chat_id, text=f"🎲 А знаешь ли ты?\n\n{fact}")
+                        if time_str == "20:00" and chat_id == GF_ID:
+                            compliment = random.choice(COMPLIMENTS)
+                            await bot.send_message(chat_id=chat_id, text=f"💌 {compliment}")
+                    except Exception as e:
+                        print(f"Ошибка отправки для {chat_id}: {e}")
+                sent_today.add(time_str)
+        await asyncio.sleep(30)
 
+# --- ЗАПУСК ---
 async def main():
-    await db.init_db()  # Инициализируем базу при старте
+    await db.init_db()
     print("Бот запущен!")
-    
-    # Запускаем фоновую задачу для напоминаний
     asyncio.create_task(reminder_loop())
-    
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
