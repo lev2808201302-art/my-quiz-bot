@@ -27,21 +27,21 @@ CITIES = {
     "ufa": {"name": "Уфа", "lat": 54.7388, "lon": 55.9721},
 }
 
-# Список тех, кто получает напоминания (твой ID и её ID)
-ADMIN_IDS = [
-    918344088,  # Ты
-    735456079,  # Её ID (замени на настоящий, когда узнаешь)
-]
+# Твой ID (только погода)
+MY_ID = 918344088 
+
+# ID девушки (погода + таблетки)
+GF_ID = 735456079  # <-- Замени на её настоящий ID
 
 # Список напоминаний: (время по UTC, текст)
 REMINDERS = [
-    # Утро (9:00 по МСК = 06:00 UTC)
-    ("06:00", "☀️ Доброе утро! Вот погода на сегодня:"),
-    ("06:01", "💊 И не забудь выпить утренние таблетки после завтрака!"), 
+    # Утро
+    ("06:00", "☀️ Доброе утро! Вот погода на сегодня:", "all"),       # Погода для обоих
+    ("06:01", "💊 Не забудь выпить утренние таблетки после завтрака!", "gf"),  # Таблетки только ей
     
-    # Вечер (23:00 по МСК = 20:00 UTC)
-    ("20:00", "🌙 Уже 23:00. Пора отдыхать!"),
-    ("20:01", "💊 Не забудь выпить вечерние таблетки после ужина!"),
+    # Вечер
+    ("20:00", "🌙 Уже 23:00. Пора отдыхать!", "all"),                 # Вечернее для обоих
+    ("20:01", "💊 Не забудь выпить вечерние таблетки после ужина!", "gf"),    # Таблетки только ей
 ]
 
 sent_today = set()
@@ -109,13 +109,20 @@ async def reminder_loop():
         if current_time == "00:00":
             sent_today.clear()
             
-        for time_str, text in REMINDERS:
+        for time_str, text, target in REMINDERS:
             if current_time == time_str and time_str not in sent_today:
-                # Отправляем каждому ID из списка
-                for chat_id in ADMIN_IDS:
+                # Формируем список тех, кому нужно отправить
+                recipients = []
+                if target in ("all", "me"):
+                    recipients.append(MY_ID)
+                if target in ("all", "gf"):
+                    recipients.append(GF_ID)
+                
+                for chat_id in recipients:
                     try:
                         await bot.send_message(chat_id=chat_id, text=text)
                         
+                        # Погоду прикрепляем только к утреннему сообщению (06:00) для всех получателей
                         if time_str == "06:00":
                             weather = await get_weather_text(CITIES["spb"]["lat"], CITIES["spb"]["lon"], CITIES["spb"]["name"])
                             await bot.send_message(chat_id=chat_id, text=weather)
