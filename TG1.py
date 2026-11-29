@@ -118,19 +118,16 @@ async def handle_weather_city(callback: CallbackQuery):
     await callback.message.edit_text(text)
 
 async def get_hug_gif():
-    url = "https://g.tenor.com/v1/search?q=anime+hug&key=LIVDSRZULELA&limit=10"
-    try:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(url, timeout=10) as resp:
-                data = await resp.json()
-                results = data.get('results', [])
-                if results:
-                    gif_url = random.choice(results)['media'][0]['gif']['url']
-                    return gif_url
-                return None
-    except Exception as e:
-        print(f"Ошибка получения гифки: {e}")
-        return None
+    # Прямые ссылки на красивые гифки с объятиями
+    gifs = [
+        "https://media.giphy.com/media/3o7TKoWXv3I8XK0q7C/giphy.gif",
+        "https://media.giphy.com/media/l2QDM9Jnim1YVILXa/giphy.gif",
+        "https://media.giphy.com/media/od5H3PmEG5EVq/giphy.gif",
+        "https://media.giphy.com/media/3o6Zt6MHLcO7h4sA2k/giphy.gif",
+        "https://media.giphy.com/media/26BRv0ThflsHCqDrG/giphy.gif"
+    ]
+    # Возвращаем случайную ссылку
+    return random.choice(gifs)
 
 # А ЗДЕСЬ УЖЕ ИДЕТ КОМАНДА:
 @dp.message(Command("hug"))
