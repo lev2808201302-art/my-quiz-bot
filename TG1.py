@@ -117,6 +117,23 @@ async def handle_weather_city(callback: CallbackQuery):
     text = await get_weather_text(city["lat"], city["lon"], city["name"])
     await callback.message.edit_text(text)
 
+    @dp.message(Command("hug"))
+    async def cmd_hug(message: Message):
+    # Отправляем сообщение о начале поиска
+     await message.answer("Ищу самые крепкие объятия... 🫂")
+    
+    gif_url = await get_hug_gif()
+    
+    if gif_url:
+        # Отправляем гифку с подписью
+        await message.answer_animation(
+            animation=gif_url, 
+            caption=f"Крепко обнимаю тебя, {message.from_user.first_name}! ❤️"
+        )
+    else:
+        # Если гифка не нашлась (например, нет интернета), отправляем просто текст
+        await message.answer(f"Обнимаю тебя крепко-крепко, {message.from_user.first_name}! ❤️ (гифка потерялась по пути)")
+
 # --- ФОНОВАЯ ЗАДАЧА ДЛЯ НАПОМИНАНИЙ ---
 async def reminder_loop():
     global sent_today
@@ -195,7 +212,8 @@ async def cmd_start(message: Message):
         "Я бот-викторина. Команды:\n"
         "/quiz — начать викторину\n"
         "/top — таблица лидеров\n"
-        "/weather — погода в городах (СПб, Мценск, Уфа)\n"
+        "/weather — погода\n"
+        "/hug — получить виртуальные объятия 🫂\n"
         "/stop — остановить"
     )
 
