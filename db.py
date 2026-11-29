@@ -1,6 +1,6 @@
 import aiosqlite
 
-DB_NAME = "quiz.db"
+DB_NAME = "/app/data/quiz.db"
 
 async def init_db():
     """Создает таблицу, если её нет"""
