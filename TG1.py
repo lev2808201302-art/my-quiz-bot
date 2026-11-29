@@ -27,7 +27,11 @@ CITIES = {
     "ufa": {"name": "Уфа", "lat": 54.7388, "lon": 55.9721},
 }
 
-ADMIN_ID = 918344088  # Твой ID для напоминаний
+# Список тех, кто получает напоминания (твой ID и её ID)
+ADMIN_IDS = [
+    918344088,  # Ты
+    735456079,  # Её ID (замени на настоящий, когда узнаешь)
+]
 
 # Список напоминаний: (время по UTC, текст)
 REMINDERS = [
@@ -107,17 +111,19 @@ async def reminder_loop():
             
         for time_str, text in REMINDERS:
             if current_time == time_str and time_str not in sent_today:
-                try:
-                    await bot.send_message(chat_id=ADMIN_ID, text=text)
-                    
-                    # Если это утреннее сообщение с погодой, прикрепляем прогноз
-                    if time_str == "06:00":
-                        weather = await get_weather_text(CITIES["spb"]["lat"], CITIES["spb"]["lon"], CITIES["spb"]["name"])
-                        await bot.send_message(chat_id=ADMIN_ID, text=weather)
+                # Отправляем каждому ID из списка
+                for chat_id in ADMIN_IDS:
+                    try:
+                        await bot.send_message(chat_id=chat_id, text=text)
                         
-                    sent_today.add(time_str)
-                except Exception as e:
-                    print(f"Ошибка отправки: {e}")
+                        if time_str == "06:00":
+                            weather = await get_weather_text(CITIES["spb"]["lat"], CITIES["spb"]["lon"], CITIES["spb"]["name"])
+                            await bot.send_message(chat_id=chat_id, text=weather)
+                            
+                    except Exception as e:
+                        print(f"Ошибка отправки для {chat_id}: {e}")
+                
+                sent_today.add(time_str)
                 
         await asyncio.sleep(30)
 
