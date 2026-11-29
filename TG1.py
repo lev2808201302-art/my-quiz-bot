@@ -126,16 +126,28 @@ async def get_hug_gif():
         "https://media.giphy.com/media/3o6Zt6MHLcO7h4sA2k/giphy.gif",
         "https://media.giphy.com/media/26BRv0ThflsHCqDrG/giphy.gif"
     ]
-    # Возвращаем случайную ссылку
     return random.choice(gifs)
 
-# А ЗДЕСЬ УЖЕ ИДЕТ КОМАНДА:
 @dp.message(Command("hug"))
 async def cmd_hug(message: Message):
     await message.answer("Ищу самые крепкие объятия... 🫂")
+    
+    gif_url = await get_hug_gif()
+    
+    if gif_url:
+        await message.answer_animation(
+            animation=gif_url, 
+            caption=f"Крепко обнимаю тебя, {message.from_user.first_name}! ❤️"
+        )
+    else:
+        await message.answer(f"Обнимаю тебя крепко-крепко, {message.from_user.first_name}! ❤️ (гифка потерялась по пути)")
 
 # --- ФОНОВАЯ ЗАДАЧА ДЛЯ НАПОМИНАНИЙ ---
 async def reminder_loop():
+    # ...
+
+# --- ФОНОВАЯ ЗАДАЧА ДЛЯ НАПОМИНАНИЙ ---
+ async def reminder_loop():
     global sent_today
     while True:
         now = datetime.now()
